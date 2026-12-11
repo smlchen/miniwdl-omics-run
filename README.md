@@ -108,6 +108,7 @@ The command-line interface accepts WDL inputs using the `input_key=value` syntax
   - We therefore tend to use a single ECR repository for multiple Docker images, disambiguating them using lengthier tags.
   - If you prefer to use per-image repositories, just remember to set the repository policy on each one.
 - To quickly list a workflow's inputs, try `miniwdl run workflow.wdl ?`
+- To supply the workflow inputs as a [JSON file in S3](https://docs.aws.amazon.com/omics/latest/dev/workflows-run-inputs.html#run-parameters-uri), for example when they're too large to send inline, pass `--parameters-uri s3://{BUCKET_NAME}/{KEY}` instead of command-line inputs. The file isn't validated locally; if HealthOmics finds a problem with it, the run is created and then fails with `INVALID_RUN_PARAMETERS`.
 - To use [call caching](https://docs.aws.amazon.com/omics/latest/dev/workflows-call-caching.html), create a run cache using the console or CLI and pass `--cache {NAME}` or `--cache-id {ID}` to `miniwdl-omics-run`.
 - To use [dynamic run storage](https://docs.aws.amazon.com/omics/latest/dev/workflows-run-types.html), pass `--storage-type dynamic`.
 - To tag a run, repeat `--tag KEY=VALUE`, for example `--tag project=omics --tag environment=test`.

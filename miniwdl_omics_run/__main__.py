@@ -52,26 +52,37 @@ def main(argv=sys.argv):
                     logger.error("supply only one of --role or --role-arn")
                     sys.exit(1)
                 args.role_arn = resolve_iam_role_arn(logger, args.role)
-            try:
-                wdl_exe, input_env, _ = WDL.CLI.runner_input(
-                    wdl_doc,
-                    args.inputs,
-                    args.input_file,
-                    args.empty,
-                    args.none,
-                    downloadable=check_uri_input,
-                )
-            except WDL.Error.InputError as exn:
-                logger.error(exn.args[0])
-                sys.exit(1)
-            input_dict = WDL.values_to_json(input_env)
-            logger.debug("run inputs = " + json.dumps(input_dict))
+            if args.parameters_uri:
+                if args.inputs or args.input_file or args.empty or args.none:
+                    logger.error(
+                        "supply either workflow inputs or --parameters-uri, not both"
+                    )
+                    sys.exit(1)
+                wdl_exe = wdl_doc.workflow or wdl_doc.tasks[0]
+                run_parameters = {"parametersUri": args.parameters_uri}
+            else:
+                try:
+                    wdl_exe, input_env, _ = WDL.CLI.runner_input(
+                        wdl_doc,
+                        args.inputs,
+                        args.input_file,
+                        args.empty,
+                        args.none,
+                        downloadable=check_uri_input,
+                    )
+                except WDL.Error.InputError as exn:
+                    logger.error(exn.args[0])
+                    sys.exit(1)
+                input_dict = WDL.values_to_json(input_env)
+                logger.debug("run inputs = " + json.dumps(input_dict))
+                run_parameters = {"parameters": input_dict}
         else:  # args.build
             if (
                 args.inputs
                 or args.input_file
                 or args.empty
                 or args.none
+                or args.parameters_uri
                 or args.output_uri
                 or args.tags is not None
                 or args.vpc_config is not None
@@ -121,12 +132,12 @@ def main(argv=sys.argv):
         # start run
         start_kwargs = dict(
             outputUri=args.output_uri,
-            parameters=input_dict,
             roleArn=args.role_arn,
             workflowId=workflow_id,
             workflowType="PRIVATE",
             logLevel="ALL",
             requestId=str(uuid.uuid4()),
+            **run_parameters,
             **start_run_options(args),
         )
 
@@ -212,6 +223,13 @@ def arg_parser():
         metavar="input_key",
         action="append",
         help="explicitly set an optional input to None (to override a default)",
+    )
+    group.add_argument(
+        "--parameters-uri",
+        metavar="PARAMETERS_S3_URI",
+        type=check_s3_uri_arg,
+        help="S3 URI of a JSON file with the workflow inputs, to use instead of the"
+        " other input arguments; not validated locally",
     )
 
     group = parser.add_argument_group("Omics run configuration")
@@ -378,7 +396,7 @@ def is_omics_uri(x):
 
 def check_s3_uri_arg(x):
     if not is_s3_uri(x):
-        raise argparse.ArgumentTypeError("OUTPUT_S3_URI must be a s3:// URI")
+        raise argparse.ArgumentTypeError("must be a s3:// URI")
     return x
 
 
